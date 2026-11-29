@@ -1458,6 +1458,7 @@ const PAGE_TITLES = {
   'tab-crm': ['CRM', 'Gestao de clientes'],
 };
 
+function normNomeGlobal(s) { return (s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim(); }
 let CORRETORES = [];
 let CLIENTES = [];
 let EMPREENDIMENTOS = [];
@@ -1785,18 +1786,18 @@ async function carregarTudo() {
   // ALL_REAL_DATA = todos (pra views admin)
   ALL_REAL_DATA = realAPI.map(mapReal);
   // REAL_CLIENTS = só do corretor logado
-  const nomeUpperReal = USUARIO.NOME.toUpperCase();
+  const nomeUpperReal = normNomeGlobal(USUARIO.NOME);
   REAL_CLIENTS = realAPI.filter(r => {
-    const corr = (r.CORRETOR || '').toUpperCase();
+    const corr = normNomeGlobal(r.CORRETOR);
     return corr === nomeUpperReal || corr.includes(nomeUpperReal) || nomeUpperReal.includes(corr);
   }).map(mapReal);
 
   // Filtrar meus clientes
-  const nomeUpper = USUARIO.NOME.toUpperCase();
-  const nomeCompleto = (USUARIO['NOME COMPLETO'] || '').toUpperCase();
+  const nomeUpper = normNomeGlobal(USUARIO.NOME);
+  const nomeCompleto = normNomeGlobal(USUARIO['NOME COMPLETO'] || '');
   MEUS_CLIENTES = CLIENTES.filter(c => {
     if (!c.CORRETOR) return false;
-    const corrUpper = c.CORRETOR.toUpperCase();
+    const corrUpper = normNomeGlobal(c.CORRETOR);
     return corrUpper === nomeUpper || corrUpper === nomeCompleto || corrUpper.includes(nomeUpper) || nomeUpper.includes(corrUpper);
   });
 
@@ -1808,7 +1809,7 @@ async function carregarTudo() {
   };
   MINHAS_VENDAS = VENDAS.filter(v => {
     if (!v.CORRETOR) return false;
-    let corrUpper = v.CORRETOR.toUpperCase().trim();
+    let corrUpper = normNomeGlobal(v.CORRETOR);
     // Traduzir nome se tiver equivalência
     if (NOMES_EQUIV[corrUpper]) corrUpper = NOMES_EQUIV[corrUpper];
     return corrUpper === nomeUpper || corrUpper === nomeCompleto || corrUpper.includes(nomeUpper) || nomeUpper.includes(corrUpper);
@@ -4110,16 +4111,16 @@ function carregarDoCache() {
     DEMANDAS = cache.demandas || [];
     VENDAS = cache.vendas || [];
 
-    const nomeUpper = USUARIO.NOME.toUpperCase();
-    const nomeCompleto = (USUARIO['NOME COMPLETO'] || '').toUpperCase();
+    const nomeUpper = normNomeGlobal(USUARIO.NOME);
+    const nomeCompleto = normNomeGlobal(USUARIO['NOME COMPLETO'] || '');
     MEUS_CLIENTES = CLIENTES.filter(c => {
       if (!c.CORRETOR) return false;
-      const corrUpper = c.CORRETOR.toUpperCase();
+      const corrUpper = normNomeGlobal(c.CORRETOR);
       return corrUpper === nomeUpper || corrUpper === nomeCompleto || corrUpper.includes(nomeUpper) || nomeUpper.includes(corrUpper);
     });
     MINHAS_VENDAS = VENDAS.filter(v => {
       if (!v.CORRETOR) return false;
-      const corrUpper = v.CORRETOR.toUpperCase();
+      const corrUpper = normNomeGlobal(v.CORRETOR);
       return corrUpper === nomeUpper || corrUpper === nomeCompleto || corrUpper.includes(nomeUpper) || nomeUpper.includes(corrUpper);
     });
 
