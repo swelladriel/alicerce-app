@@ -4393,7 +4393,7 @@ async function carregarFotosPerfil() {
     if (data && Array.isArray(data.dados)) {
       data.dados.forEach(function(f) {
         if (f.CORRETOR && f.FOTO) {
-          FOTOS_PERFIL_CACHE[f.CORRETOR.toLowerCase()] = f.FOTO;
+          FOTOS_PERFIL_CACHE[normNomeGlobal(f.CORRETOR)] = f.FOTO;
           // Salvar tambem no localStorage como cache local
           const key = 'alicerce-foto-' + f.CORRETOR.replace(/\s+/g, '_');
           localStorage.setItem(key, f.FOTO);
@@ -4405,9 +4405,9 @@ async function carregarFotosPerfil() {
   // Migração automática: se o corretor tem foto no localStorage mas não na API, sobe agora
   if (typeof USUARIO !== 'undefined' && USUARIO && USUARIO.NOME) {
     const fotoLocal = localStorage.getItem('alicerce-foto-' + USUARIO.NOME.replace(/\s+/g, '_'));
-    const fotoAPI = FOTOS_PERFIL_CACHE[USUARIO.NOME.toLowerCase()];
+    const fotoAPI = FOTOS_PERFIL_CACHE[normNomeGlobal(USUARIO.NOME)];
     if (fotoLocal && !fotoAPI) {
-      FOTOS_PERFIL_CACHE[USUARIO.NOME.toLowerCase()] = fotoLocal;
+      FOTOS_PERFIL_CACHE[normNomeGlobal(USUARIO.NOME)] = fotoLocal;
       fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -4439,7 +4439,7 @@ function salvarFotoPerfil(input) {
       // Salvar localmente
       const fotoKey = 'alicerce-foto-' + USUARIO.NOME.replace(/\s+/g, '_');
       localStorage.setItem(fotoKey, dataUrl);
-      FOTOS_PERFIL_CACHE[USUARIO.NOME.toLowerCase()] = dataUrl;
+      FOTOS_PERFIL_CACHE[normNomeGlobal(USUARIO.NOME)] = dataUrl;
       // Salvar na API via POST (foto é grande demais pra GET)
       fetch(API_URL, {
         method: 'POST',
@@ -4458,8 +4458,8 @@ function salvarFotoPerfil(input) {
 // Buscar foto de perfil de qualquer corretor (cache API > localStorage)
 function getFotoPerfil(nome) {
   if (!nome) return '';
-  // Primeiro tenta cache da API
-  const cached = FOTOS_PERFIL_CACHE[nome.toLowerCase()];
+  // Primeiro tenta cache da API (normalizado sem acentos)
+  const cached = FOTOS_PERFIL_CACHE[normNomeGlobal(nome)];
   if (cached) return cached;
   // Fallback localStorage
   const key = 'alicerce-foto-' + nome.replace(/\s+/g, '_');
