@@ -4215,7 +4215,9 @@ function renderInicioCorretor() {
   const fotoSalva = localStorage.getItem(fotoKey) || '';
 
   // Dados
-  const mesStr = getMesComercialAtualStr();
+  const mesStr = getInicioMesEfetivo();
+  const mesAtualStr = getMesComercialAtualStr();
+  const isHistorico = mesStr !== mesAtualStr;
   const acionados = REAL_CLIENTS.filter(c => (c.acionado || c.ACIONADO || 'S').toUpperCase() === 'S');
   const vgvReal = acionados.reduce((s, c) => s + (parseFloat(c.vgv || c.VGV_ESTIMADO) || 0), 0);
   const comEstimada = vgvReal * 0.017 * 0.86;
@@ -4273,6 +4275,9 @@ function renderInicioCorretor() {
       <div class="inicio-profile-sub">${USUARIO.CARGO} &bull; Equipe ${USUARIO.EQUIPE}</div>
     </div>
   </div>`;
+
+  // SELETOR DE MÊS (histórico)
+  html += buildSeletorMes('renderInicioCorretor()');
 
   // COMISSÕES
   html += `<div class="inicio-comissoes">
@@ -4467,6 +4472,7 @@ function getFotoPerfil(nome) {
 }
 
 var GESTOR_RANKING_TIPO = 'vendas';
+var INICIO_MES_SELECIONADO = ''; // vazio = mês atual
 
 function renderInicioGestor() {
   // Restaurar blocos desktop (caso corretor tenha escondido antes)
@@ -4477,7 +4483,9 @@ function renderInicioGestor() {
   const dql = document.getElementById('desk-quick-links');
   if (dql) dql.style.display = '';
 
-  const mesAtual = getMesComercialAtualStr();
+  const mesAtual = getInicioMesEfetivo();
+  const mesAtualReal = getMesComercialAtualStr();
+  const isHistoricoGestor = mesAtual !== mesAtualReal;
   const vendasAdmin = getAdminVendas();
   const vendasMes = vendasAdmin.filter(v =>
     String(v.MES_COMERCIAL || '').substring(0, 7) === mesAtual &&
@@ -4520,11 +4528,12 @@ function renderInicioGestor() {
   });
   const rankVendas = Object.entries(vendasPorCorr).map(([n, d]) => ({ nome: n, valor: d.qtd, vgv: d.vgv, detalhe: fmtMoney(d.vgv) })).sort((a, b) => b.vgv - a.vgv);
 
-  // AGENDAMENTOS: mês comercial
+  // AGENDAMENTOS: mês selecionado
   const inicioMC = mesAtual + '-01';
+  const fimMC = mesAtual + '-31';
   const agMes = AGENDA.filter(a => {
     const d = String(a.DATA || '').substring(0, 10);
-    return d >= inicioMC && nomesCorrs.some(n => normNome(n) === normNome(a.CORRETOR));
+    return d >= inicioMC && d <= fimMC && nomesCorrs.some(n => normNome(n) === normNome(a.CORRETOR));
   });
   const agPorCorr = {};
   agMes.forEach(a => {
@@ -4533,10 +4542,10 @@ function renderInicioGestor() {
   });
   const rankAgendamentos = Object.entries(agPorCorr).map(([n, v]) => ({ nome: n, valor: v, detalhe: v + ' agendamento' + (v !== 1 ? 's' : '') })).sort((a, b) => b.valor - a.valor);
 
-  // ATENDIMENTOS: mês comercial
+  // ATENDIMENTOS: mês selecionado
   const atMes = AGENDA.filter(a => {
     const d = String(a.DATA || '').substring(0, 10);
-    return d >= inicioMC && (a.ATENDIDO || '').toUpperCase() === 'SIM' && nomesCorrs.some(n => normNome(n) === normNome(a.CORRETOR));
+    return d >= inicioMC && d <= fimMC && (a.ATENDIDO || '').toUpperCase() === 'SIM' && nomesCorrs.some(n => normNome(n) === normNome(a.CORRETOR));
   });
   const atPorCorr = {};
   atMes.forEach(a => {
@@ -4549,8 +4558,8 @@ function renderInicioGestor() {
   const pastaPorCorr = {};
   CLIENTES.filter(c => {
     if (!c.CPF || String(c.CPF).trim().length < 6) return false;
-    const d = String(c['DATA CRIAÇÃO'] || c.DATA_CRIACAO || c['DATA CRIACAO'] || '').substring(0, 10);
-    return d >= inicioMC && nomesCorrs.some(n => normNome(n) === normNome(c.CORRETOR));
+    const d = String(c['DATA CRIAÇÃO'] || c.DATA_CRIACAO || c['DATA CRIACAO'] || '').substring(0, 7);
+    return d === mesAtual && nomesCorrs.some(n => normNome(n) === normNome(c.CORRETOR));
   }).forEach(c => {
     const corr = (c.CORRETOR || '').trim();
     pastaPorCorr[corr] = (pastaPorCorr[corr] || 0) + 1;
@@ -4616,6 +4625,9 @@ function renderInicioGestor() {
 
   const el = document.getElementById('tab-inicio');
   el.innerHTML = `
+    <!-- SELETOR DE MÊS -->
+    ${buildSeletorMes('renderInicioGestor()')}
+
     <!-- KPIs principais -->
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
       <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;text-align:center;border-bottom:3px solid var(--success);">
@@ -4628,8 +4640,8 @@ function renderInicioGestor() {
       </div>
     </div>
 
-    <!-- Status Swell -->
-    ${SWELL_DATA ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;">
+    <!-- Status Swell (só mês atual) -->
+    ${SWELL_DATA && !isHistoricoGestor ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;">
       <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center;">
         <div style="font-size:1.1rem;font-weight:900;color:#22c55e;">${SWELL_DATA.vendas_competencia?.total_geral?.validadas?.vendas || 0}</div>
         <div style="font-size:.55rem;color:var(--textL);text-transform:uppercase;">Validadas</div>
@@ -4659,7 +4671,7 @@ function renderInicioGestor() {
       ${buildRankingHtml(rankAtivo, GESTOR_RANKING_TIPO)}
     </div>
 
-    <!-- Agendamentos hoje -->
+    ${!isHistoricoGestor ? `<!-- Agendamentos hoje -->
     <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
         <div style="font-size:.82rem;font-weight:800;color:#fff;">Agenda de Hoje</div>
@@ -4671,9 +4683,17 @@ function renderInicioGestor() {
       </div>
       ${agendaHojeHtml}
       <button onclick="showTab('tab-agenda')" style="width:100%;margin-top:10px;background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.25);color:var(--gold);border-radius:8px;padding:8px;font-size:.72rem;font-weight:700;cursor:pointer;touch-action:manipulation;">Ver Agenda Completa</button>
-    </div>
+    </div>` : `<!-- Resumo do mês histórico: agendamentos -->
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:16px;">
+      <div style="font-size:.82rem;font-weight:800;color:#fff;margin-bottom:10px;">Resumo ${fmtMesLabel(mesAtual)}</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+        <div style="text-align:center;"><div style="font-size:1.1rem;font-weight:900;color:var(--gold);">${agMes.length}</div><div style="font-size:.55rem;color:var(--textL);text-transform:uppercase;">Agendamentos</div></div>
+        <div style="text-align:center;"><div style="font-size:1.1rem;font-weight:900;color:var(--success);">${atMes.length}</div><div style="font-size:.55rem;color:var(--textL);text-transform:uppercase;">Atendimentos</div></div>
+        <div style="text-align:center;"><div style="font-size:1.1rem;font-weight:900;color:var(--accent);">${Object.values(pastaPorCorr).reduce((s,v) => s+v, 0)}</div><div style="font-size:.55rem;color:var(--textL);text-transform:uppercase;">Pastas</div></div>
+      </div>
+    </div>`}
 
-    ${(paradosAlerta.length > 0 || agNaoAtendidos.length > 0) ? `
+    ${!isHistoricoGestor && (paradosAlerta.length > 0 || agNaoAtendidos.length > 0) ? `
     <!-- Alertas -->
     <div style="background:rgba(239,83,80,.08);border:1px solid rgba(239,83,80,.25);border-radius:14px;padding:14px;margin-bottom:16px;">
       <div style="font-size:.75rem;font-weight:800;color:var(--danger);margin-bottom:8px;">Atenção</div>
@@ -5138,6 +5158,49 @@ function getAdminVendas() {
 function getMesComercialAtualStr() {
   const agora = new Date();
   return agora.getFullYear() + '-' + String(agora.getMonth() + 1).padStart(2, '0');
+}
+
+function getInicioMesEfetivo() {
+  return INICIO_MES_SELECIONADO || getMesComercialAtualStr();
+}
+
+function getMesesDisponiveis() {
+  const mesesSet = new Set();
+  VENDAS.forEach(v => {
+    const m = String(v.MES_COMERCIAL || '').substring(0, 7);
+    if (m && m.length === 7) mesesSet.add(m);
+  });
+  // Incluir mês atual mesmo sem vendas
+  mesesSet.add(getMesComercialAtualStr());
+  return [...mesesSet].sort().reverse();
+}
+
+function fmtMesLabel(mesStr) {
+  const nomes = ['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const pp = mesStr.split('-');
+  if (pp.length !== 2) return mesStr;
+  const mesNum = parseInt(pp[1]);
+  return nomes[mesNum] + '/' + pp[0];
+}
+
+function buildSeletorMes(onChangeFn) {
+  const meses = getMesesDisponiveis();
+  const mesAtual = getMesComercialAtualStr();
+  const mesSel = getInicioMesEfetivo();
+  const isAtual = mesSel === mesAtual;
+  let html = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">';
+  html += '<div style="font-size:.7rem;color:var(--textL);font-weight:600;">Período:</div>';
+  html += '<div style="display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;">';
+  meses.forEach(m => {
+    const sel = m === mesSel;
+    const label = m === mesAtual ? fmtMesLabel(m) + ' ●' : fmtMesLabel(m);
+    html += `<button onclick="INICIO_MES_SELECIONADO='${m === mesAtual ? '' : m}';${onChangeFn};" style="flex:0 0 auto;padding:5px 12px;border-radius:8px;font-size:.64rem;font-weight:700;cursor:pointer;border:1px solid ${sel?'var(--gold)':'var(--border)'};background:${sel?'rgba(255,215,0,.12)':'transparent'};color:${sel?'var(--gold)':'var(--textL)'};touch-action:manipulation;white-space:nowrap;">${label}</button>`;
+  });
+  html += '</div></div>';
+  if (!isAtual) {
+    html += `<div style="text-align:center;margin-bottom:10px;padding:6px 12px;background:rgba(255,215,0,.08);border:1px solid rgba(255,215,0,.2);border-radius:8px;font-size:.68rem;color:var(--gold);font-weight:600;">Visualizando ${fmtMesLabel(mesSel)}</div>`;
+  }
+  return html;
 }
 
 function fmtMoney(v) {
